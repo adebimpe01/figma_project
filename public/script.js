@@ -1,36 +1,46 @@
-
+document.addEventListener("DOMContentLoaded", () => {
 const menuBtn = document.getElementById("menu-btn");
 const addressMenu = document.getElementById("addressMenu");
-const closeMenu = document.getElementById("closeMenu");
-const overlay = document.getElementById("overlay");
+const closeNav = document.getElementById("closeNav");
+const navOverlay = document.getElementById("navOverlay");
 const filtersButton = document.getElementById("filtersButton");
+const panelFooter = document.getElementById("panelFooter");
+const totalRow = document.getElementById("totalRow");
+const checkoutBtn = document.getElementById("checkoutBtn");
 
-menuBtn.addEventListener("click", () => {
+
+
+if (menuBtn && addressMenu && navOverlay) {
+
+  menuBtn.addEventListener("click", () => {
     menuBtn.classList.toggle("open");
     addressMenu.classList.toggle("-translate-x-full");
-    overlay.classList.toggle("hidden");
-});
+    navOverlay.classList.toggle("hidden");
+  });
 
-// Filters button opens the same menu
-filtersButton.addEventListener("click", () => {
-    menuBtn.classList.add("open");
-    addressMenu.classList.remove("-translate-x-full");
-    overlay.classList.remove("hidden");
-});
+  if (filtersButton) {
+    filtersButton.addEventListener("click", () => {
+      menuBtn.classList.add("open");
+      addressMenu.classList.remove("-translate-x-full");
+      navOverlay.classList.remove("hidden");
+    });
+  }
 
-// click red X
-closeMenu.addEventListener("click", () => {
+  if (closeNav) {
+    closeNav.addEventListener("click", () => {
+      menuBtn.classList.remove("open");
+      addressMenu.classList.add("-translate-x-full");
+      navOverlay.classList.add("hidden");
+    });
+  }
+
+  navOverlay.addEventListener("click", () => {
     menuBtn.classList.remove("open");
     addressMenu.classList.add("-translate-x-full");
-    overlay.classList.add("hidden");
-});
+    navOverlay.classList.add("hidden");
+  });
+}
 
-// click overlay
-overlay.addEventListener("click", () => {
-    menuBtn.classList.remove("open");
-    addressMenu.classList.add("-translate-x-full");
-    overlay.classList.add("hidden");
-});
 
 
  // Address dropdown
@@ -174,9 +184,6 @@ overlay.addEventListener("click", () => {
   });
 })();
 
- 
-const productGrid = document.getElementById("productGrid");
-
 let allProducts = [];
 let selectedCategory = "all";
 let minPrice = 0;
@@ -252,7 +259,6 @@ function applyFilters() {
     filtered.sort((a, b) => b.price - a.price);
   }
 
-  renderProducts(filtered);
   
   // Update product count
   const countEl = document.getElementById("productCount");
@@ -275,32 +281,372 @@ function applyFilters() {
     filterText += filters.length > 0 ? filters.join(", ") : "None";
     activeFilterEl.textContent = filterText;
   }
+  renderProducts(filtered);
 }
+// -------------------- INITIAL SETUP --------------------
+
+const productGrid = document.getElementById("productGrid");
+const sidePanel = document.getElementById("sidePanel");
+const cartOverlay = document.getElementById("cartOverlay");
+const panelContent = document.getElementById("panelContent");
+const panelTotal = document.getElementById("panelTotal");
+const panelTitle = document.getElementById("panelTitle");
+const openCartBtnn = document.getElementById("openCart");
+const openWishlistBtn = document.getElementById("openWishlist");
+const closePanelBtn = document.getElementById("closePanel");
+
+function updateCartCount() {
+  const totalItems = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  document.getElementById("cartCount").textContent = totalItems;
+}
+
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+// Initialize count on page load
+updateCartCount();
+
+let wishlist = JSON.parse(localStorage.getItem("wishlist")) || [];
+
+updateCartCount();
+const wishlistCountEl = document.getElementById("wishlistCount");
+if (wishlistCountEl) wishlistCountEl.textContent = wishlist.length;
+
+
+// -------------------- PANEL FUNCTIONS --------------------
+function openPanel(displayTitle, items, type) {
+  if (!sidePanel || !cartOverlay) return;
+
+  panelTitle.textContent = displayTitle;
+  renderPanel(items, type);
+  sidePanel.classList.remove("translate-x-full");
+  cartOverlay.classList.remove("hidden");
+
+  if (type === "Shopping Cart") {
+    panelFooter.classList.remove("hidden");
+    totalRow.classList.remove("hidden");
+    checkoutBtn.classList.remove("hidden");
+  }
+
+  if (type === "Wishlist") {
+    panelFooter.classList.add("hidden");
+  }
+}
+
+
+ function formatSavedDate(dateString) {
+  const date = new Date(dateString);
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+}
+function renderPanel(items, type) {
+  panelContent.innerHTML = "";
+
+  // Always hide footer first
+ if (panelFooter) panelFooter.classList.add("hidden");
+
+
+  if (!items.length) {
+    panelContent.innerHTML = `<p class="text-gray-500 text-center">No items</p>`;
+    return;
+  }
+
+  let total = 0;
+
+
+  items.forEach(item => {
+    total += item.price * (item.quantity || 1);
+
+    const div = document.createElement("div");
+    div.className = " mb-4 border p-3 rounded-md";
+
+    // ❤️ WISHLIST
+    if (type === "Wishlist") {
+div.innerHTML = `
+  <div class="flex items-center justify-between gap-">
+    
+    <img src="${item.image}" class="w-16 h-16 object-cover rounded">
+
+    <div class="flex flex-col flex-1 mx-4">
+      <p class="text-sm font-bold">${item.title}</p>
+      <p class="text-green-600 font-bold">₦${item.price.toLocaleString()}</p>
+      <p class="text-xs text-gray-500 mt-1">
+        Saved on ${item.savedAt ? formatSavedDate(item.savedAt) : "—"}
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <button class="add-to-cart h-10 bg-red-500 text-white px-3 rounded text-sm">
+        Add to Cart
+      </button>
+      <button class="remove h-10 w-24 text-white bg-red-500 rounded">
+        <i class="fas fa-trash"></i>
+      </button>
+    </div>
+
+  </div>
+`;
+
+
+      // ➕ ADD TO CART
+      div.querySelector(".add-to-cart").onclick = () => {
+        const exists = cart.find(p => p.id === item.id);
+        exists ? exists.quantity++ : cart.push({ ...item, quantity: 1 });
+
+        wishlist = wishlist.filter(p => p.id !== item.id);
+
+        localStorage.setItem("cart", JSON.stringify(cart));
+        localStorage.setItem("wishlist", JSON.stringify(wishlist));
+
+        updateCartCount();
+        document.getElementById("wishlistCount").textContent = wishlist.length;
+
+        renderPanel(wishlist, "Wishlist");
+        applyFilters();
+      };
+
+      // ❌ REMOVE FROM WISHLIST
+      div.querySelector(".remove").onclick = () => {
+        wishlist = wishlist.filter(p => p.id !== item.id);
+        localStorage.setItem("wishlist", JSON.stringify(wishlist));
+        document.getElementById("wishlistCount").textContent = wishlist.length;
+        renderPanel(wishlist, "Wishlist");
+        applyFilters();
+      };
+    }
+
+    // 🛒 SHOPPING CART
+    else {
+     div.innerHTML = `
+  <div class="flex items-center justify-between gap-6">
+
+    <!-- LEFT: Image + Info -->
+    <div class="flex items-center gap-6">
+      <img src="${item.image}" class="w-16 h-16 object-cover rounded">
+
+      <div class="flex flex-col">
+        <p class="text-sm font-semibold max-w-[160px] min-w-0">${item.title}</p>
+        <p class="text-green-600 font-bold">₦${item.price.toLocaleString()}</p>
+      </div>
+    </div>
+
+    <!-- CENTER: Quantity controls -->
+    <div class="flex items-center gap-2">
+      <button class="decrease px-3 border h-8 border-green-500 rounded">−</button>
+      <span>${item.quantity}</span>
+      <button class="increase px-3 border h-8 border-green-500 rounded">+</button>
+    </div>
+
+    <!-- RIGHT: Bin icon -->
+    <button class="remove px-3 h-9 bg-red-500 text-white text-lg rounded">
+      <i class="fas fa-trash"></i>
+    </button>
+
+  </div>
+`;
+
+
+      div.querySelector(".increase").onclick = () => {
+        item.quantity++;
+        localStorage.setItem("cart", JSON.stringify(cart));
+        renderPanel(cart, "Shopping Cart");
+        updateCartCount();
+      };
+
+      div.querySelector(".decrease").onclick = () => {
+        if (item.quantity > 1) item.quantity--;
+        else cart = cart.filter(p => p.id !== item.id);
+
+        localStorage.setItem("cart", JSON.stringify(cart));
+        renderPanel(cart, "Shopping Cart");
+        updateCartCount();
+      };
+
+      div.querySelector(".remove").onclick = () => {
+        cart = cart.filter(p => p.id !== item.id);
+        localStorage.setItem("cart", JSON.stringify(cart));
+        renderPanel(cart, "Shopping Cart");
+        updateCartCount();
+      };
+    }
+
+    panelContent.appendChild(div);
+  });
+
+  // ✅ SHOW FOOTER ONLY FOR CART
+ if (type === "Shopping Cart") {
+  if (panelFooter) panelFooter.classList.remove("hidden");
+  if (totalRow) totalRow.classList.remove("hidden");
+  checkoutBtn.classList.remove("hidden");
+
+  // Update total immediately
+  const total = cart.reduce((sum, item) => sum + item.price * (item.quantity || 1), 0);
+  panelTotal.textContent = `₦${total.toLocaleString()}`;
+}
+
+if (type === "Wishlist" && items.length) {
+  const clearBtn = document.createElement("button");
+
+  clearBtn.textContent = "Clear All Saved Items";
+  clearBtn.className =
+    "mt-6 w-full border border-red-600 text-red-600 py-2 rounded hover:bg-red-600 hover:text-white text-sm";
+
+  clearBtn.onclick = () => {
+    wishlist = [];
+    localStorage.setItem("wishlist", JSON.stringify([]));
+
+    const wc = document.getElementById("wishlistCount");
+    if (wc) wc.textContent = 0;
+
+    renderPanel([], "Wishlist");
+  };
+
+  panelContent.appendChild(clearBtn);
+}
+
+
+}
+
+// -------------------- OPEN / CLOSE PANEL EVENTS --------------------
+if (openCartBtnn) {
+  openCartBtnn.addEventListener("click", () => {
+    openPanel("Shopping Cart", cart, "Shopping Cart"); // ← pass type explicitly
+  });
+}
+
+if (openWishlistBtn) {
+  openWishlistBtn.addEventListener("click", () => {
+    const count = wishlist.length;
+    const displayTitle = count > 0 ? `Saved Items (${count})` : "Saved Items";
+    openPanel(displayTitle, wishlist, "Wishlist"); // type explicitly passed
+  });
+}
+
+
+
+function closePanel() {
+  if (sidePanel) sidePanel.classList.add("translate-x-full");
+  if (cartOverlay) cartOverlay.classList.add("hidden");
+}
+
+
+if (closePanelBtn) closePanelBtn.addEventListener("click", closePanel);
+if (cartOverlay) cartOverlay.addEventListener("click", closePanel);
+
+if (closePanelBtn) {
+  closePanelBtn.addEventListener("click", closePanel);
+}
+
+if (cartOverlay) {
+  cartOverlay.addEventListener("click", closePanel);
+}
+
+
+// -------------------- INITIALIZE --------------------
+
 
 /* RENDER */
 function renderProducts(products) {
   productGrid.innerHTML = "";
 
   if (!products.length) {
-    productGrid.innerHTML = `<p class="col-span-full text-center text-gray-500">No products found</p>`;
+    productGrid.innerHTML = `
+      <p class="col-span-full text-center text-gray-500">
+        No products found
+      </p>`;
     return;
   }
+products.forEach(p => {
+    const savedItem = wishlist.find(w => w.id === p.id);
+  productGrid.innerHTML += `
+  <div class="group rounded-md p-2 flex flex-col border-2 border-transparent hover:border-red-500 transition-all duration-300">
+    <div class="relative flex-1 mb-3 overflow-hidden rounded bg-gray-100 flex items-center justify-center">
+      <div class="absolute inset-0 bg-black/40 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10">
+        <button class="heart-btn bg-white text-red-500 border-2 h-12 w-12 p-3 rounded-full hover:text-white hover:bg-green-500" data-id="${p.id}">
+          <i class="fa-solid fa-heart ${savedItem ? '' : ''}"></i>
+        </button>
 
-  products.forEach(p => {
-    productGrid.innerHTML += `
-        <div class="bg-white w-90 item-center justify-center rounded-md p-2 flex flex-col border-2 hover:border-red-300 transition-all">
-          <div class="flex-1 mb-3 overflow-hidden rounded bg-gray-100 flex items-center justify-center">
-            <img src="${p.image}" class="w-full object-cover p-2">
-          </div>
-          <h3 class="text-sm mt-1 line-clamp-2">${p.title}</h3>
-          <p class="text-green-600 font-semibold mt-1">₦${p.price.toLocaleString()}</p>
-          <button class="mt-2 w-full bg-green-600 text-white py-1 rounded-md text-sm">
-            Add to Cart
-          </button>
-        </div>
-    `;
+        <button class="cart-btn bg-white border-2 h-12 w-12 p-3 rounded-full hover:text-white hover:bg-green-500" data-id="${p.id}">
+          <i class="fa-solid fa-cart-shopping"></i>
+        </button>
+
+        <button class="view-btn bg-white border-2 h-12 w-12 p-3 rounded-full hover:text-white hover:bg-green-500">
+          <i class="fa-solid fa-eye"></i>
+        </button>
+      </div>
+
+      <img src="${p.image}" class="w-full object-cover p-2 relative z-0">
+    </div>
+
+    <h3 class="text-sm mt-1 line-clamp-2">${p.title}</h3>
+    <p class="text-green-600 font-semibold mt-1">₦${p.price.toLocaleString()}</p>
+
+    <button 
+      class="add-to-cart-btn mt-2 w-full bg-green-600 text-white py-1 rounded-md text-sm"
+      data-id="${p.id}">
+      Add to Cart
+    </button>
+
+  </div>
+  `;
+});
+attachProductEvents(products);
+}
+function attachProductEvents(products) {
+
+  // ❤️ HEART (WISHLIST TOGGLE)
+  document.querySelectorAll(".heart-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = Number(btn.dataset.id);
+      const product = products.find(p => p.id === id);
+      const index = wishlist.findIndex(w => w.id === id);
+
+      if (index > -1) {
+        // REMOVE from wishlist
+        wishlist.splice(index, 1);
+        showNotification("Removed from Wishlist", product.title, "has been removed from your wishlist");
+      } else {
+        // ADD to wishlist
+       wishlist.push({
+        ...product,
+        savedAt: new Date().toISOString()
+      });
+      showNotification("Added to Wishlist", product.title, "has been added to your wishlist")
+      }
+
+      localStorage.setItem("wishlist", JSON.stringify(wishlist));
+      document.getElementById("wishlistCount").textContent = wishlist.length;
+
+      applyFilters(); // re-render hearts
+      
+    });
+  });
+
+  // 🛒 ADD TO CART
+  document.querySelectorAll(".cart-btn, .add-to-cart-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = Number(btn.closest("[data-id]")?.dataset.id || btn.dataset.id);
+      const product = products.find(p => p.id === id);
+
+      const exists = cart.find(p => p.id === product.id);
+      if (exists) {
+        exists.quantity++;
+      } else {
+        cart.push({ ...product, quantity: 1 });
+      }
+
+      localStorage.setItem("cart", JSON.stringify(cart));
+      updateCartCount();
+        showNotification();
+
+    });
   });
 }
+
+
+
 
 /* CATEGORY LISTENERS */
 document.querySelectorAll('input[name="category"]').forEach(radio => {
@@ -531,3 +877,31 @@ clearPriceTag.addEventListener("click", () => {
       options.classList.add("hidden");
     }
   });
+function showNotification(action, productName, message) {
+  console.log("showNotification called:", action, productName, message);
+  if (!action || !productName || !message) return;
+
+  const notification = document.getElementById("notification");
+  const messageEl = document.getElementById("notificationMessage");
+
+  if (!notification || !messageEl) return;
+
+  // Set message text
+  messageEl.innerHTML = `
+    <div class="font-semibold text-sm">${action}</div>
+    <div class="text-gray-700 mt-1 text-sm">${productName} ${message}</div>
+  `;
+
+  // Show notification
+  notification.classList.remove("opacity-0", "pointer-events-none");
+  notification.classList.add("opacity-100");
+
+  // Hide after 3 seconds
+  setTimeout(() => {
+    notification.classList.add("opacity-0", "pointer-events-none");
+    notification.classList.remove("opacity-100");
+  }, 3000);
+}
+
+});
+

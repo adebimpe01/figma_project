@@ -2,7 +2,8 @@
 module.exports = {
   content: [
     "./public/**/*.html",       // all HTML files in public
-    "./src/**/*.{js,ts,jsx,tsx}" // all JS/TS files
+    "./src/**/*.{js,ts,jsx,tsx}", // all JS/TS files
+     "./js/**/*.js"
   ],
   theme: {
     screens: {
@@ -35,6 +36,14 @@ module.exports = {
       },
     },
   },
+   safelist: [
+    "group",
+    "opacity-0",
+    "group-hover:opacity-100",
+    "transition-opacity",
+    "duration-300",
+    "hover:border-red-500",
+  ],
   plugins: [],
 }
 
